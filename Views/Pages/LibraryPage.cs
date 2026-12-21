@@ -1,0 +1,373 @@
+using AwA.Arc;
+using AwAUI.Platform;
+using AwAUI.UI;
+using SasCodeHub.Models;
+using SasCodeHub.Services;
+
+namespace SasCodeHub.Views.Pages;
+
+/// <summary>The library page; the same component powers "代码仓库" and "我的收藏" with different filters.</summary>
+public sealed partial class LibraryPage : Component
+{
+    public bool FavoritesOnly { get; set; }
+
+    protected override Node Build()
+    {
+        var store = Use<AppStore>();
+        var filter = FavoritesOnly ? store.Favorites : store.Library;
+        _ = store.Revision.Value;
+
+        var posts = store.Posts;
+        var stats = posts.GetStats();
+        var search = filter.Search.Value;
+        var category = filter.Category.Value;
+        var sort = filter.Sort.Value;
+
+        var categoryNames = new List<string> { LibraryFilter.AllCategories };
+        categoryNames.AddRange(stats.Categories.Select(c => c.Name));
+        if (!categoryNames.Contains(category))
+        {
+            category = LibraryFilter.AllCategories;
+        }
+
+        var cards = posts.GetCards(new PostQuery(search, category, sort, FavoritesOnly));
+        var sortLabel = SortOptions.FirstOrDefault(o => o.Value == sort)?.Label ?? "最近更新";
+
+        var hasActiveFilters = !string.IsNullOrWhiteSpace(search)
+                               || category != LibraryFilter.AllCategories
+                               || sort != PostSortKeys.Updated;
+
+        string resultSummary;
+        string emptyTitle;
+        string emptyDescription;
+        var term = search.Trim();
+        if (term.Length > 0)
+        {
+            resultSummary = FavoritesOnly
+                ? $"在收藏中找到 {cards.Count} 篇与“{term}”相关的代码"
+                : $"找到 {cards.Count} 篇与“{term}”相关的代码，结果同时匹配标题、标签、摘要与 SAS 代码";
+            emptyTitle = "没有匹配的 SAS 代码";
+            emptyDescription = "试试更短的关键词，例如“生存分析”“PROC SQL”“森林图”，或清除分类筛选后再搜索。";
+        }
+        else if (FavoritesOnly)
+        {
+            resultSummary = $"已收藏 {cards.Count} 篇代码";
+            emptyTitle = "还没有收藏代码";
+            emptyDescription = "在代码详情页点击“收藏”，常用程序就会出现在这里，方便随时查阅。";
+        }
+        else
+        {
+            resultSummary = $"共 {cards.Count} 篇代码 · 按{sortLabel}排序";
+            emptyTitle = "还没有 SAS 代码";
+            emptyDescription = "上传第一份 SAS 程序与输出图表，开始建立团队代码库。";
+        }
+
+        var inner = new Div { Class = "page-inner" };
+        inner.Children.Add(BuildHero(store));
+        if (!FavoritesOnly)
+        {
+            inner.Children.Add(BuildMetrics(stats));
+        }
+        inner.Children.Add(BuildFilters(store, filter, search, category, sort, stats, categoryNames, resultSummary, hasActiveFilters));
+        if (cards.Count == 0)
+        {
+            inner.Children.Add(BuildEmpty(store, emptyTitle, emptyDescription, hasActiveFilters));
+        }
+        else
+        {
+            inner.Children.Add(BuildCards(store, cards));
+            inner.Children.Add(Ui.T("提示：搜索会同时匹配标题、标签、作者、摘要和完整 SAS 代码，例如搜索“PROC SQL”或“风险表”。", "tip-line"));
+        }
+
+        return new Div
+        {
+            Class = "page-scroll",
+            Children = [inner]
+        };
+    }
+
+    private static readonly IReadOnlyList<SelectOption> SortOptions =
+    [
+        new(PostSortKeys.Updated, "最近更新", null, null, true),
+        new(PostSortKeys.Newest, "最新发布", null, null, true),
+        new(PostSortKeys.Views, "浏览最多", null, null, true),
+        new(PostSortKeys.Title, "标题 A–Z", null, null, true)
+    ];
+
+    private Node BuildHero(AppStore store)
+    {
+        var copy = new Div
+        {
+            Class = "hero-copy",
+            Children =
+            [
+                Ui.T(FavoritesOnly ? "FAVORITES" : "SAS CODE LIBRARY", "eyebrow"),
+                Ui.T(FavoritesOnly ? "我的收藏" : "SAS 代码仓库", "hero-title"),
+                Ui.T(
+                    FavoritesOnly
+                        ? "把常用的 SAS 程序收进来，随时查看代码与输出图表。"
+                        : "像博客一样管理 SAS 程序：上传代码与输出图表，按关键词搜索，一键预览统计结果。",
+                    "hero-desc")
+            ]
+        };
+
+        return new Div
+        {
+            Class = "hero-row",
+            Children =
+            [
+                copy,
+                new Div
+                {
+                    Class = "hero-action",
+                    Children =
+                    [
+                        Ui.Button("上传代码", ButtonVariant.Primary, () => store.Navigate(AppStore.UploadKey), ArcIcons.Plus, ControlSize.Large, iconSize: 17),
+                        Ui.T("支持导入 .sas 文件 · 输出图片保存在文档库", "muted-sm")
+                    ]
+                }
+            ]
+        };
+    }
+
+    private static Node BuildMetrics(LibraryStats stats)
+    {
+        return new Div
+        {
+            Class = "metrics-grid",
+            Children =
+            [
+                MetricCard("代码总数", stats.TotalPosts.ToString(), $"已发布代码 · 本周新增 {stats.PostsThisWeek} 篇"),
+                MetricCard("输出图表", stats.TotalImages.ToString(), "张输出图表（文档库）"),
+                MetricCard("收藏", stats.TotalFavorites.ToString(), "篇已收藏"),
+                MetricCard("浏览次数", stats.TotalViews.ToString(), "累计浏览次数")
+            ]
+        };
+    }
+
+    private static Node MetricCard(string label, string value, string context) => new Div
+    {
+        Class = "metric-card",
+        Children =
+        [
+            Ui.T(label, "metric-label"),
+            Ui.T(value, "metric-value"),
+            Ui.T(context, "metric-context")
+        ]
+    };
+
+    private static Node BuildFilters(
+        AppStore store,
+        LibraryFilter filter,
+        string search,
+        string category,
+        string sort,
+        LibraryStats stats,
+        IReadOnlyList<string> categoryNames,
+        string resultSummary,
+        bool hasActiveFilters)
+    {
+        var categoryOptions = new List<SelectOption>();
+        foreach (var name in categoryNames)
+        {
+            var label = name == LibraryFilter.AllCategories
+                ? name
+                : $"{name}（{stats.Categories.First(c => c.Name == name).Count}）";
+            categoryOptions.Add(new SelectOption(name, label, null, null, true));
+        }
+
+        var searchField = new SearchField
+        {
+            Class = "filter-search",
+            Value = search,
+            Placeholder = "搜索标题、标签、作者或 SAS 代码，例如：PROC LIFETEST、生存分析、森林图",
+            ValueChanged = value => filter.Search.Value = value ?? string.Empty
+        };
+
+        var categorySelect = new Select
+        {
+            Class = "filter-category",
+            Options = categoryOptions,
+            Value = category,
+            Placeholder = "全部分类",
+            ValueChanged = value =>
+            {
+                if (!string.IsNullOrEmpty(value))
+                {
+                    filter.Category.Value = value;
+                }
+            }
+        };
+
+        var sortSelect = new Select
+        {
+            Class = "filter-sort",
+            Options = SortOptions,
+            Value = sort,
+            Placeholder = "排序方式",
+            ValueChanged = value =>
+            {
+                if (!string.IsNullOrEmpty(value))
+                {
+                    filter.Sort.Value = value;
+                }
+            }
+        };
+
+        var summaryRow = new Div
+        {
+            Class = "filter-summary-row",
+            Children =
+            [
+                Ui.T(resultSummary, "filter-summary"),
+                hasActiveFilters
+                    ? Ui.Button("清除筛选", ButtonVariant.Ghost, filter.Clear, size: ControlSize.Small)
+                    : null
+            ]
+        };
+
+        return new Div
+        {
+            Class = "panel filter-panel",
+            Children =
+            [
+                new Div
+                {
+                    Class = "filter-row",
+                    Children = [searchField, categorySelect, sortSelect]
+                },
+                summaryRow
+            ]
+        };
+    }
+
+    private Node BuildEmpty(AppStore store, string title, string description, bool hasActiveFilters)
+    {
+        var filter = FavoritesOnly ? store.Favorites : store.Library;
+        var actions = new Div
+        {
+            Class = "empty-actions",
+            Children = Ui.Clean(
+                Ui.Button(FavoritesOnly ? "上传新代码" : "上传第一份代码", ButtonVariant.Primary, () => store.Navigate(AppStore.UploadKey)),
+                hasActiveFilters ? Ui.Button("清除筛选", ButtonVariant.Secondary, filter.Clear) : null)
+        };
+        return new Div
+        {
+            Class = "panel",
+            Children =
+            [
+                new Div
+                {
+                    Class = "empty-box",
+                    Children =
+                    [
+                        new Div { Class = "empty-icon", Children = [Ui.Icon(ArcIcons.Search, 22)] },
+                        Ui.T(title, "empty-title"),
+                        Ui.T(description, "empty-desc"),
+                        actions
+                    ]
+                }
+            ]
+        };
+    }
+
+    private Node BuildCards(AppStore store, IReadOnlyList<PostCard> cards)
+    {
+        var grid = new Div { Class = "cards-grid" };
+        var now = DateTime.Now;
+        foreach (var card in cards)
+        {
+            grid.Children.Add(BuildCard(store, card, now));
+        }
+        return grid;
+    }
+
+    private static Node BuildCard(AppStore store, PostCard card, DateTime now)
+    {
+        var post = card.Post;
+        var updatedText = ImageLoader.RelativeTime(post.UpdatedAt, now);
+        var summary = post.Summary;
+        var shortSummary = summary.Length <= 46 ? summary : summary[..45].TrimEnd('，', '。', '、', ' ') + "…";
+
+        var coverChildren = new NodeList();
+        if (card.CoverImage is { Length: > 0 } cover)
+        {
+            coverChildren.Add(new Image
+            {
+                Source = ImageSource.FromBytes(cover, $"cover:{post.Id}:{cover.Length}:{post.UpdatedAt.Ticks}"),
+                Alt = post.Title,
+                Class = "card-cover-img"
+            });
+        }
+        coverChildren.Add(new Div
+        {
+            Class = post.IsFavorite ? "cover-fav" : "cover-fav cover-fav-off",
+            Children = [Ui.Icon(Ui.StarIcon(post.IsFavorite), 14)],
+            OnClick = e =>
+            {
+                e.StopPropagation();
+                store.ToggleFavorite(post.Id, post.Title);
+            }
+        });
+        coverChildren.Add(new Div
+        {
+            Class = "cover-count",
+            Children = [Ui.Icon(ArcIcons.Image, 13), Ui.T($"{post.ImageCount} 张输出")]
+        });
+
+        var cardNode = new Div
+        {
+            Class = "post-card",
+            OnClick = _ => store.OpenDetail(post.Id),
+            Children =
+            [
+                new Div { Class = "card-cover", Children = coverChildren },
+                new Div
+                {
+                    Class = "card-body",
+                    Children =
+                    [
+                        Ui.T(post.Title, "card-title"),
+                        Ui.T(shortSummary, "card-desc"),
+                        new Div
+                        {
+                            Class = "card-footer",
+                            Children =
+                            [
+                                new Div
+                                {
+                                    Class = "card-byline",
+                                    Children =
+                                    [
+                                        Ui.Avatar(post.Author, small: false),
+                                        new Div
+                                        {
+                                            Class = "card-byline-text",
+                                            Children =
+                                            [
+                                                Ui.T($"{post.Category} · {post.Author}", "card-meta"),
+                                                Ui.T(updatedText, "card-status")
+                                            ]
+                                        }
+                                    ]
+                                },
+                                new Div
+                                {
+                                    Class = "card-actions",
+                                    Children =
+                                    [
+                                        Ui.Button("查看代码", ButtonVariant.Secondary, () => store.OpenDetail(post.Id), size: ControlSize.Small, stopPropagation: true),
+                                        Ui.Button(null, ButtonVariant.Secondary, () => store.OpenDetail(post.Id, openPreview: true), ArcIcons.Image, ControlSize.Small, ariaLabel: "预览输出图片", iconSize: 15, stopPropagation: true)
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        };
+        // Key includes the fields that change how the card looks, so edits and favorite toggles rebuild it.
+        cardNode.Key = $"{post.Id}|{post.IsFavorite}|{post.ImageCount}|{post.UpdatedAt.Ticks}|{coverChildren.Count}";
+        return cardNode;
+    }
+}

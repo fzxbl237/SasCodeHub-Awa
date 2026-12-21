@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>SasCodeHub</RootNamespace>
+    <AssemblyName>SasCodeHub</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- App logo (purple rounded tile with the </> glyph) used for the exe/taskbar icon. -->
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <!-- Markup imports are declared explicitly in _Imports.awaui so Arc's Button/Card win over AwAUI.Controls'. -->
+    <AwAUIMarkupBuiltInNamespaces>none</AwAUIMarkupBuiltInNamespaces>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- AwAUI runtime, standard controls, Fluent defaults and the desktop platform backends. -->
+    <PackageReference Include="AwAUI.Desktop.App" Version="0.3.0-preview.1" />
+    <!-- .awaui markup source generator. -->
+    <PackageReference Include="AwAUI.Markup" Version="0.3.0-preview.1" />
+    <!-- Tailwind v4 utility classes compiled from Styles/app.css. -->
+    <PackageReference Include="AwAUI.Tailwind" Version="0.3.0-preview.1" />
+    <!-- AwA.Arc: Arc design system, primitives and the Monaco-derived code editor. -->
+    <PackageReference Include="AwAUI.Arc" Version="0.3.0-preview.2" />
+    <PackageReference Include="AwAUI.Arc.Editor.Controls" Version="0.3.0-preview.2" />
+    <PackageReference Include="AwAUI.Arc.Editor" Version="0.3.0-preview.2" />
+    <PackageReference Include="AwAUI.Arc.Monarch" Version="0.3.0-preview.2" />
+    <!-- SQLite keeps both the relational catalog/search index and the code document/image store. -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
+    <!-- Draws the demo output charts and validates uploaded image bytes. -->
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The SAS keyword tables the SAS-Syntax lexer classifies identifiers with. -->
+    <EmbeddedResource Include="Assets\sas-keywords.json" LogicalName="SasCodeHub.Assets.sas-keywords.json" />
+    <EmbeddedResource Include="Assets\app.png" LogicalName="SasCodeHub.Assets.app.png" />
+    <!-- Global stylesheet compiled with Tailwind utilities. -->
+    <AwAUITailwindStylesheet Include="Styles\app.css" />
+  </ItemGroup>
+</Project>
