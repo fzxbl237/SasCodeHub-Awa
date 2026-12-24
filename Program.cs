@@ -37,10 +37,28 @@ public sealed class App : Application
     protected override void ConfigureMainWindow(WindowOptions options)
     {
         options.Title = "SAS Code Hub · SAS 代码仓库";
-        options.Size = new Size(1440, 900);
-        options.MinWidth = 1120;
-        options.MinHeight = 720;
+        var (width, height, minWidth, minHeight) = ResolveInitialSize();
+        options.Size = new Size(width, height);
+        options.MinWidth = minWidth;
+        options.MinHeight = minHeight;
         options.StartupLocation = WindowStartupLocation.CenterScreen;
         options.Decorations = WindowDecorations.ExtendClientArea;
+    }
+
+    private (float Width, float Height, double MinWidth, double MinHeight) ResolveInitialSize()
+    {
+        AwAUI.Rect? workArea = null;
+        try
+        {
+            if (Platform.Screens?.Primary is { } screen)
+            {
+                workArea = screen.WorkingArea;
+            }
+        }
+        catch (Exception)
+        {
+        }
+
+        return Settings.WindowSizing.Resolve(workArea);
     }
 }

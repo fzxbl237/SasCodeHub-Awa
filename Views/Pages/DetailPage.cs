@@ -46,6 +46,7 @@ public sealed partial class DetailPage : Component
         var coverMeta = cover is null ? string.Empty : $"{cover.FileName} · {ImageLoader.FormatBytes(cover.Data.Length)}";
         var previewLabel = $"预览输出（{images.Count}）";
         var isFavorite = post.IsFavorite;
+        var isResizing = store.IsResizing.Value;
 
         var inner = new Div { Class = "page-inner" };
         inner.Children.Add(new Div
@@ -54,7 +55,7 @@ public sealed partial class DetailPage : Component
             Children = [Ui.Button("返回代码列表", ButtonVariant.Ghost, store.BackFromDetail, ArcIcons.ArrowLeft, ControlSize.Small, iconSize: 15)]
         });
         inner.Children.Add(BuildHeader(store, detail, post, fileName, images.Count, revisionText, metaText, statsText, previewLabel, isFavorite));
-        inner.Children.Add(BuildBody(store, detail, post, doc, code, notes, fileName, sasVersion, createdText, updatedText, statsText, codeHeight, coverCaption, coverMeta));
+        inner.Children.Add(BuildBody(store, detail, post, doc, code, notes, fileName, sasVersion, createdText, updatedText, statsText, codeHeight, coverCaption, coverMeta, isResizing));
 
         var root = new Div
         {
@@ -166,7 +167,8 @@ public sealed partial class DetailPage : Component
         string statsText,
         double codeHeight,
         string coverCaption,
-        string coverMeta)
+        string coverMeta,
+        bool isResizing)
     {
         var images = detail.Images;
 
@@ -248,23 +250,25 @@ public sealed partial class DetailPage : Component
         if (images.Count > 0)
         {
             var cover = images[0];
+            var coverChildren = new NodeList();
+            if (!isResizing)
+            {
+                coverChildren.Add(new Image
+                {
+                    Source = ImageSource.FromBytes(cover.Data, $"detail-cover:{cover.Id}:{cover.Data.Length}"),
+                    Alt = coverCaption,
+                    Class = "media-cover-img"
+                });
+            }
+            coverChildren.Add(new Div
+            {
+                Class = "media-zoom",
+                Children = [Ui.Icon(ArcIcons.Maximize2, 13), Ui.T("点击放大")]
+            });
             var coverNode = new Div
             {
                 Class = "media-cover",
-                Children =
-                [
-                    new Image
-                    {
-                        Source = ImageSource.FromBytes(cover.Data, $"detail-cover:{cover.Id}:{cover.Data.Length}"),
-                        Alt = coverCaption,
-                        Class = "media-cover-img"
-                    },
-                    new Div
-                    {
-                        Class = "media-zoom",
-                        Children = [Ui.Icon(ArcIcons.Maximize2, 13), Ui.T("点击放大")]
-                    }
-                ],
+                Children = coverChildren,
                 OnClick = _ => store.RequestPreview(detail, 0)
             };
             galleryChildren.Add(coverNode);
@@ -284,6 +288,16 @@ public sealed partial class DetailPage : Component
                 var image = images[i];
                 var index = i;
                 var caption = string.IsNullOrWhiteSpace(image.Caption) ? $"输出图表 {i + 1}" : image.Caption;
+                var thumbChildren = new NodeList();
+                if (!isResizing)
+                {
+                    thumbChildren.Add(new Image
+                    {
+                        Source = ImageSource.FromBytes(image.Data, $"detail-thumb:{image.Id}:{image.Data.Length}"),
+                        Alt = caption,
+                        Class = "thumb-img"
+                    });
+                }
                 var thumb = new Div
                 {
                     Class = "thumb-btn",
@@ -292,15 +306,7 @@ public sealed partial class DetailPage : Component
                         new Div
                         {
                             Class = "thumb-frame",
-                            Children =
-                            [
-                                new Image
-                                {
-                                    Source = ImageSource.FromBytes(image.Data, $"detail-thumb:{image.Id}:{image.Data.Length}"),
-                                    Alt = caption,
-                                    Class = "thumb-img"
-                                }
-                            ]
+                            Children = thumbChildren
                         }
                     ],
                     OnClick = _ => store.RequestPreview(detail, index)

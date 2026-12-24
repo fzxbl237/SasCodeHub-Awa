@@ -70,6 +70,8 @@ public sealed class PostCard
 {
     public required CodePost Post { get; init; }
 
+    public bool HasCover { get; init; }
+
     public byte[]? CoverImage { get; init; }
 }
 

@@ -28,7 +28,7 @@ public sealed partial class UploadPage : Component
     };
 
     private const string ImagesHint =
-        "支持 PNG、JPG、WebP、BMP 或 GIF，单张不超过 8 MB，最多 8 张。可按 Ctrl+V 直接粘贴剪贴板图片，第一张图片作为卡片封面。";
+        "支持 PNG、JPG、WebP、BMP 或 GIF，单张不超过 8 MB，最多 8 张。可按 Ctrl+V 直接粘贴剪贴板图片；第一张图片作为卡片封面，不上传时使用默认封面。";
 
     private const string CodePlaceholderText =
         "在这里粘贴 SAS 程序，例如：\n\nproc lifetest data=adtte plots=(survival(atrisk=0 to 36 by 6));\n    time aval * cnsr(1);\n    strata trt / test=logrank;\nrun;";
@@ -72,7 +72,7 @@ public sealed partial class UploadPage : Component
         var heading = editMode ? "编辑 SAS 代码" : "上传 SAS 代码";
         var description = editMode
             ? "修改代码、说明或输出图片；保存后会同时更新目录库中的索引与文档库中的文档。"
-            : "填写代码信息，粘贴或导入 SAS 程序，并上传运行输出的统计图表。";
+            : "填写代码信息，粘贴或导入 SAS 程序，按需上传运行输出的统计图表。";
         var submitLabel = editMode ? "保存修改" : "发布代码";
 
         var inner = new Div { Class = "page-inner upload-inner" };
@@ -333,7 +333,7 @@ public sealed partial class UploadPage : Component
                         Class = "form-title",
                         Children =
                         [
-                            Ui.T("输出图片", "section-title"),
+                            Ui.T("输出图片（可选）", "section-title"),
                             Ui.T(ImagesHint, "muted")
                         ]
                     },
@@ -352,6 +352,27 @@ public sealed partial class UploadPage : Component
                 ]
             }
         };
+
+        if (form.Images.Count == 0)
+        {
+            children.Add(new Div
+            {
+                Class = "default-cover-note",
+                Children =
+                [
+                    new Div { Class = "draft-cover", Children = [Ui.DefaultCover(form.FileName, 18)] },
+                    new Div
+                    {
+                        Class = "default-cover-text",
+                        Children =
+                        [
+                            Ui.T("未上传图片时使用默认封面", "default-cover-title"),
+                            Ui.T("卡片会展示带文件名与代码图标的默认封面，之后可随时编辑补充输出图片。", "muted-sm")
+                        ]
+                    }
+                ]
+            });
+        }
 
         if (!string.IsNullOrEmpty(form.ImagesError))
         {
@@ -500,7 +521,7 @@ public sealed partial class UploadPage : Component
             Class = "upload-bar",
             Children =
             [
-                Ui.T("发布前会校验标题、摘要、SAS 代码和至少一张输出图片。", "upload-bar-hint"),
+                Ui.T("发布前会校验标题、摘要和 SAS 代码；输出图片可选，未上传时卡片会使用默认封面。", "upload-bar-hint"),
                 new Div
                 {
                     Class = "upload-bar-actions",
@@ -863,10 +884,6 @@ public sealed partial class UploadPage : Component
         if (string.IsNullOrWhiteSpace(form.Code))
         {
             form.CodeError = "请粘贴 SAS 代码，或点击“导入 .sas 文件”。";
-        }
-        if (form.Images.Count == 0)
-        {
-            form.ImagesError = "请至少上传一张 SAS 运行输出的图片，卡片和详情页会展示它。";
         }
         if (form.Images.Count > PostService.MaxImages)
         {

@@ -118,4 +118,16 @@ public static class Ui
         new() { Variant = variant, ShowDot = dot, Children = [T(text)] };
 
     public static string MetaLine(string category, string author) => $"{category} · {author}";
+
+    /// <summary>Default cover shown on cards (and in the upload preview) when a post has no output images.</summary>
+    public static Div DefaultCover(string? fileName, double iconSize = 28) => new()
+    {
+        Class = "cover-default",
+        Children =
+        [
+            new Div { Class = "cover-default-icon", Children = [Icon(ArcIcons.SquareCode, iconSize)] },
+            T("SAS CODE", "cover-default-label"),
+            T(string.IsNullOrWhiteSpace(fileName) ? "program.sas" : fileName, "cover-default-file")
+        ]
+    };
 }

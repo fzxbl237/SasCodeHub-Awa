@@ -120,6 +120,9 @@ public sealed class AppStore
 
     public State<bool> SidebarCollapsed { get; } = new(false);
 
+    /// <summary>True while the user is dragging a window edge; pages drop heavy image content for those frames.</summary>
+    public State<bool> IsResizing { get; } = new(false);
+
     public State<bool> IsDark { get; } = new(false);
 
     public State<string> Appearance { get; } = new("System");
@@ -363,7 +366,7 @@ public sealed class AppStore
         OpenDetail(postId);
         if (isNew)
         {
-            UiFeedback.Success("代码已发布", "SAS 代码与输出图片已写入目录库和文档库。");
+            UiFeedback.Success("代码已发布", "SAS 代码已写入目录库和文档库。");
         }
         else
         {

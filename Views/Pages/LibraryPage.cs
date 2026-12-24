@@ -16,6 +16,7 @@ public sealed partial class LibraryPage : Component
         var store = Use<AppStore>();
         var filter = FavoritesOnly ? store.Favorites : store.Library;
         _ = store.Revision.Value;
+        var isResizing = store.IsResizing.Value;
 
         var posts = store.Posts;
         var stats = posts.GetStats();
@@ -30,7 +31,8 @@ public sealed partial class LibraryPage : Component
             category = LibraryFilter.AllCategories;
         }
 
-        var cards = posts.GetCards(new PostQuery(search, category, sort, FavoritesOnly));
+        // Covers are skipped while dragging a window edge: the cards keep their layout with a flat placeholder.
+        var cards = posts.GetCards(new PostQuery(search, category, sort, FavoritesOnly), includeCovers: !isResizing);
         var sortLabel = SortOptions.FirstOrDefault(o => o.Value == sort)?.Label ?? "最近更新";
 
         var hasActiveFilters = !string.IsNullOrWhiteSpace(search)
@@ -75,7 +77,7 @@ public sealed partial class LibraryPage : Component
         }
         else
         {
-            inner.Children.Add(BuildCards(store, cards));
+            inner.Children.Add(BuildCards(store, cards, isResizing));
             inner.Children.Add(Ui.T("提示：搜索会同时匹配标题、标签、作者、摘要和完整 SAS 代码，例如搜索“PROC SQL”或“风险表”。", "tip-line"));
         }
 
@@ -271,18 +273,18 @@ public sealed partial class LibraryPage : Component
         };
     }
 
-    private Node BuildCards(AppStore store, IReadOnlyList<PostCard> cards)
+    private Node BuildCards(AppStore store, IReadOnlyList<PostCard> cards, bool isResizing)
     {
         var grid = new Div { Class = "cards-grid" };
         var now = DateTime.Now;
         foreach (var card in cards)
         {
-            grid.Children.Add(BuildCard(store, card, now));
+            grid.Children.Add(BuildCard(store, card, now, isResizing));
         }
         return grid;
     }
 
-    private static Node BuildCard(AppStore store, PostCard card, DateTime now)
+    private static Node BuildCard(AppStore store, PostCard card, DateTime now, bool isResizing)
     {
         var post = card.Post;
         var updatedText = ImageLoader.RelativeTime(post.UpdatedAt, now);
@@ -290,14 +292,20 @@ public sealed partial class LibraryPage : Component
         var shortSummary = summary.Length <= 46 ? summary : summary[..45].TrimEnd('，', '。', '、', ' ') + "…";
 
         var coverChildren = new NodeList();
-        if (card.CoverImage is { Length: > 0 } cover)
+        var hasCover = card.HasCover;
+        if (hasCover && !isResizing && card.CoverImage is { Length: > 0 })
         {
+            var cover = card.CoverImage;
             coverChildren.Add(new Image
             {
                 Source = ImageSource.FromBytes(cover, $"cover:{post.Id}:{cover.Length}:{post.UpdatedAt.Ticks}"),
                 Alt = post.Title,
                 Class = "card-cover-img"
             });
+        }
+        else if (!hasCover)
+        {
+            coverChildren.Add(Ui.DefaultCover(post.FileName));
         }
         coverChildren.Add(new Div
         {
@@ -312,7 +320,11 @@ public sealed partial class LibraryPage : Component
         coverChildren.Add(new Div
         {
             Class = "cover-count",
-            Children = [Ui.Icon(ArcIcons.Image, 13), Ui.T($"{post.ImageCount} 张输出")]
+            Children =
+            [
+                Ui.Icon(post.ImageCount > 0 ? ArcIcons.Image : ArcIcons.SquareCode, 13),
+                Ui.T(post.ImageCount > 0 ? $"{post.ImageCount} 张输出" : "默认封面")
+            ]
         });
 
         var cardNode = new Div
@@ -321,7 +333,7 @@ public sealed partial class LibraryPage : Component
             OnClick = _ => store.OpenDetail(post.Id),
             Children =
             [
-                new Div { Class = "card-cover", Children = coverChildren },
+                new Div { Class = hasCover && isResizing ? "card-cover placeholder" : "card-cover", Children = coverChildren },
                 new Div
                 {
                     Class = "card-body",
@@ -357,7 +369,7 @@ public sealed partial class LibraryPage : Component
                                     Children =
                                     [
                                         Ui.Button("查看代码", ButtonVariant.Secondary, () => store.OpenDetail(post.Id), size: ControlSize.Small, stopPropagation: true),
-                                        Ui.Button(null, ButtonVariant.Secondary, () => store.OpenDetail(post.Id, openPreview: true), ArcIcons.Image, ControlSize.Small, ariaLabel: "预览输出图片", iconSize: 15, stopPropagation: true)
+                                        Ui.Button(null, ButtonVariant.Secondary, () => store.OpenDetail(post.Id, openPreview: true), ArcIcons.Image, ControlSize.Small, disabled: post.ImageCount == 0, ariaLabel: "预览输出图片", iconSize: 15, stopPropagation: true)
                                     ]
                                 }
                             ]
@@ -367,7 +379,8 @@ public sealed partial class LibraryPage : Component
             ]
         };
         // Key includes the fields that change how the card looks, so edits and favorite toggles rebuild it.
-        cardNode.Key = $"{post.Id}|{post.IsFavorite}|{post.ImageCount}|{post.UpdatedAt.Ticks}|{coverChildren.Count}";
+        // Cover presence is kept independent of the resize placeholder so drag frames reuse the card element.
+        cardNode.Key = $"{post.Id}|{post.IsFavorite}|{post.ImageCount}|{post.UpdatedAt.Ticks}|{(hasCover ? 1 : 0)}";
         return cardNode;
     }
 }

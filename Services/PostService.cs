@@ -87,13 +87,18 @@ public sealed class PostService : IPostService
         _catalog.SetMeta(SeededKey, "1");
     }
 
-    public IReadOnlyList<PostCard> GetCards(PostQuery query)
+    public IReadOnlyList<PostCard> GetCards(PostQuery query, bool includeCovers = true)
     {
         var posts = _catalog.Query(query);
         var cards = new List<PostCard>(posts.Count);
         foreach (var post in posts)
         {
-            cards.Add(new PostCard { Post = post, CoverImage = _store.GetCover(post.Id) });
+            cards.Add(new PostCard
+            {
+                Post = post,
+                HasCover = post.ImageCount > 0,
+                CoverImage = includeCovers ? _store.GetCover(post.Id) : null
+            });
         }
         return cards;
     }
@@ -376,7 +381,6 @@ public sealed class PostService : IPostService
         if (code.Length > MaxCodeChars) errors.Add("SAS 代码不能超过 30 万个字符。");
         if (notes.Length > 4000) errors.Add("分析说明不能超过 4000 个字符。");
         if (tags.Any(t => t.Length > 20)) errors.Add("单个标签不能超过 20 个字符。");
-        if (draft.Images.Count == 0) errors.Add("请至少上传一张输出图片。");
         if (draft.Images.Count > MaxImages) errors.Add($"最多上传 {MaxImages} 张输出图片。");
         foreach (var image in draft.Images)
         {

@@ -283,9 +283,10 @@ public sealed partial class SettingsPage : Component
                 Class = "about-badges",
                 Children =
                 [
-                    Ui.Badge("AwAUI 0.3.0-preview.1", BadgeVariant.Default),
+                    Ui.Badge("v0.0.3", BadgeVariant.Accent),
+                    Ui.Badge("AwAUI 0.3.11", BadgeVariant.Default),
                     Ui.Badge(".NET 11", BadgeVariant.Default),
-                    Ui.Badge("AwA.Arc 0.3.0-preview.2", BadgeVariant.Accent),
+                    Ui.Badge("AwA.Arc 0.3.4", BadgeVariant.Default),
                     Ui.Badge("SQLite", BadgeVariant.Success),
                     Ui.Badge("C# 组件", BadgeVariant.Default)
                 ]

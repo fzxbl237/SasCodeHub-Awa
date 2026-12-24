@@ -17,6 +17,7 @@ public sealed partial class Shell : Component
 
     private readonly AppStore _store = new();
     private readonly State<bool> _maximized = new(false);
+    private WindowResizeHook? _resizeHook;
 
     private static ImageSource LoadAppIcon()
     {
@@ -55,16 +56,17 @@ public sealed partial class Shell : Component
                 // Position / size are applied before the native window shows; maximize + on-screen clamping
                 // are re-applied once the window is opened (the platform ignores the startup state).
                 var state = saved.IsMaximized ? WindowState.Maximized : WindowState.Normal;
-                window.ApplyPlacement(ClampToWorkArea(window, saved, state));
+                window.ApplyPlacement(Settings.WindowSizing.NormalizePlacement(window.Screens, saved, state));
                 _maximized.Value = state == WindowState.Maximized;
-                window.Opened += OnWindowOpened;
             }
             else
             {
                 _maximized.Value = window.WindowState == WindowState.Maximized;
             }
+            window.Opened += OnWindowOpened;
             window.StateChanged += OnWindowStateChanged;
             window.Closed += OnWindowClosed;
+            AttachResizeHook(window);
         }
         UiFeedback.Requested += OnToastRequested;
     }
@@ -72,6 +74,8 @@ public sealed partial class Shell : Component
     protected override void OnUnmount()
     {
         UiFeedback.Requested -= OnToastRequested;
+        _resizeHook?.Dispose();
+        _resizeHook = null;
         if (Root is { } root)
         {
             root.Input.PreviewKeyDown -= OnGlobalKeyDown;
@@ -87,31 +91,26 @@ public sealed partial class Shell : Component
     private void OnWindowOpened(Window window)
     {
         window.Opened -= OnWindowOpened;
+        AttachResizeHook(window);
         if (AppSettings.Current.Window is not { Width: > 0, Height: > 0 } saved)
         {
             return;
         }
         var state = saved.IsMaximized ? WindowState.Maximized : WindowState.Normal;
-        window.ApplyPlacement(ClampToWorkArea(window, saved, state));
+        window.ApplyPlacement(Settings.WindowSizing.NormalizePlacement(window.Screens, saved, state));
         _maximized.Value = state == WindowState.Maximized;
     }
 
-    /// <summary>Builds the saved placement, nudged so the window's top-left stays inside the primary work area.</summary>
-    private static AwAUI.UI.WindowPlacement ClampToWorkArea(Window window, SasCodeHub.Settings.WindowPlacement saved, WindowState state)
+    private void AttachResizeHook(Window window)
     {
-        var x = saved.X;
-        var y = saved.Y;
-        if (window.Screens?.Primary is { } screen)
+        if (_resizeHook is not null)
         {
-            var area = screen.WorkingArea;
-            double minX = area.X, minY = area.Y, maxX = area.Right, maxY = area.Bottom;
-            x = (int)Math.Clamp(x, minX, Math.Max(minX, maxX - saved.Width));
-            y = (int)Math.Clamp(y, minY, Math.Max(minY, maxY - saved.Height));
+            return;
         }
-        return new AwAUI.UI.WindowPlacement(
-            new AwAUI.Point(x, y),
-            new AwAUI.Size((float)saved.Width, (float)saved.Height),
-            state);
+        if (window.TryGetPlatformHandle() is { IsValid: true } handle)
+        {
+            _resizeHook = WindowResizeHook.TryAttach(handle.Handle, resizing => _store.IsResizing.Value = resizing);
+        }
     }
 
     private void OnWindowStateChanged(Window window) =>

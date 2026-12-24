@@ -5,7 +5,7 @@ namespace SasCodeHub.Services;
 /// <summary>The repository operations the UI uses. Metadata and search come from the catalog; code and images from the document store.</summary>
 public interface IPostService
 {
-    IReadOnlyList<PostCard> GetCards(PostQuery query);
+    IReadOnlyList<PostCard> GetCards(PostQuery query, bool includeCovers = true);
 
     PostDetail? GetDetail(string id, bool countView = true);
 

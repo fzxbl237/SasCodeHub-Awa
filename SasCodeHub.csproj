@@ -4,8 +4,11 @@
     <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>SasCodeHub</RootNamespace>
     <AssemblyName>SasCodeHub</AssemblyName>
+    <Version>0.0.3</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- App logo (purple rounded tile with the </> glyph) used for the exe/taskbar icon. -->
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <!-- Markup imports are declared explicitly in _Imports.awaui so Arc's Button/Card win over AwAUI.Controls'. -->
@@ -14,20 +17,32 @@
 
   <ItemGroup>
     <!-- AwAUI runtime, standard controls, Fluent defaults and the desktop platform backends. -->
-    <PackageReference Include="AwAUI.Desktop.App" Version="0.3.0-preview.1" />
+    <PackageReference Include="AwAUI.Desktop.App" Version="0.3.11" />
     <!-- .awaui markup source generator. -->
-    <PackageReference Include="AwAUI.Markup" Version="0.3.0-preview.1" />
+    <PackageReference Include="AwAUI.Markup" Version="0.3.11" />
     <!-- Tailwind v4 utility classes compiled from Styles/app.css. -->
-    <PackageReference Include="AwAUI.Tailwind" Version="0.3.0-preview.1" />
+    <PackageReference Include="AwAUI.Tailwind" Version="0.3.11" />
     <!-- AwA.Arc: Arc design system, primitives and the Monaco-derived code editor. -->
-    <PackageReference Include="AwAUI.Arc" Version="0.3.0-preview.2" />
-    <PackageReference Include="AwAUI.Arc.Editor.Controls" Version="0.3.0-preview.2" />
-    <PackageReference Include="AwAUI.Arc.Editor" Version="0.3.0-preview.2" />
-    <PackageReference Include="AwAUI.Arc.Monarch" Version="0.3.0-preview.2" />
+    <PackageReference Include="AwAUI.Arc" Version="0.3.4" />
+    <PackageReference Include="AwAUI.Arc.Editor.Controls" Version="0.3.4" />
+    <PackageReference Include="AwAUI.Arc.Editor" Version="0.3.4" />
+    <PackageReference Include="AwAUI.Arc.Monarch" Version="0.3.4" />
     <!-- SQLite keeps both the relational catalog/search index and the code document/image store. -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
     <!-- Draws the demo output charts and validates uploaded image bytes. -->
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Direct, AOT-safe bridge to AwA.Arc's internal tokenization and theme APIs. -->
+    <ProjectReference Include="SasCodeHub.SyntaxBridge\SasCodeHub.SyntaxBridge.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The bridge project lives under the app folder; keep its sources out of this project's globs. -->
+    <Compile Remove="SasCodeHub.SyntaxBridge\**\*.cs" />
+    <EmbeddedResource Remove="SasCodeHub.SyntaxBridge\**" />
+    <None Remove="SasCodeHub.SyntaxBridge\**" />
   </ItemGroup>
 
   <ItemGroup>

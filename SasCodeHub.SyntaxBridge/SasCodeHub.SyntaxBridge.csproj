@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>SasCodeHub.SyntaxBridge</RootNamespace>
+    <!-- AwAUI Arc's internal tokenization/theme types grant InternalsVisibleTo to this friend assembly name,
+         so the bridge can bind to them statically and stay Native AOT compatible. -->
+    <AssemblyName>AwA.Arc.Tests</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AwAUI.Arc" Version="0.3.4" />
+    <PackageReference Include="AwAUI.Arc.Editor.Controls" Version="0.3.4" />
+    <PackageReference Include="AwAUI.Arc.Editor" Version="0.3.4" />
+    <PackageReference Include="AwAUI.Arc.Monarch" Version="0.3.4" />
+  </ItemGroup>
+</Project>
