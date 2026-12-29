@@ -17,16 +17,16 @@
 
   <ItemGroup>
     <!-- AwAUI runtime, standard controls, Fluent defaults and the desktop platform backends. -->
-    <PackageReference Include="AwAUI.Desktop.App" Version="0.3.11" />
+    <PackageReference Include="AwAUI.Desktop.App" Version="0.3.32" />
     <!-- .awaui markup source generator. -->
-    <PackageReference Include="AwAUI.Markup" Version="0.3.11" />
+    <PackageReference Include="AwAUI.Markup" Version="0.3.32" />
     <!-- Tailwind v4 utility classes compiled from Styles/app.css. -->
-    <PackageReference Include="AwAUI.Tailwind" Version="0.3.11" />
+    <PackageReference Include="AwAUI.Tailwind" Version="0.3.32" />
     <!-- AwA.Arc: Arc design system, primitives and the Monaco-derived code editor. -->
-    <PackageReference Include="AwAUI.Arc" Version="0.3.4" />
-    <PackageReference Include="AwAUI.Arc.Editor.Controls" Version="0.3.4" />
-    <PackageReference Include="AwAUI.Arc.Editor" Version="0.3.4" />
-    <PackageReference Include="AwAUI.Arc.Monarch" Version="0.3.4" />
+    <PackageReference Include="AwAUI.Arc" Version="0.3.11" />
+    <PackageReference Include="AwAUI.Arc.Editor.Controls" Version="0.3.11" />
+    <PackageReference Include="AwAUI.Arc.Editor" Version="0.3.11" />
+    <PackageReference Include="AwAUI.Arc.Monarch" Version="0.3.11" />
     <!-- SQLite keeps both the relational catalog/search index and the code document/image store. -->
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
     <!-- Draws the demo output charts and validates uploaded image bytes. -->

@@ -7,6 +7,8 @@ public interface IPostService
 {
     IReadOnlyList<PostCard> GetCards(PostQuery query, bool includeCovers = true);
 
+    byte[]? GetCover(string postId);
+
     PostDetail? GetDetail(string id, bool countView = true);
 
     IReadOnlyList<CodePost> GetRelated(string id, int limit = 3);

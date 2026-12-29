@@ -103,6 +103,8 @@ public sealed class PostService : IPostService
         return cards;
     }
 
+    public byte[]? GetCover(string postId) => _store.GetCover(postId);
+
     public PostDetail? GetDetail(string id, bool countView = true)
     {
         lock (_gate)

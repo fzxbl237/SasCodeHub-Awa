@@ -9,6 +9,9 @@ namespace SasCodeHub.Views.Pages;
 /// <summary>The library page; the same component powers "代码仓库" and "我的收藏" with different filters.</summary>
 public sealed partial class LibraryPage : Component
 {
+    private readonly ScrollController _scroll = new();
+    private PostQuery? _lastQuery;
+
     public bool FavoritesOnly { get; set; }
 
     protected override Node Build()
@@ -16,7 +19,6 @@ public sealed partial class LibraryPage : Component
         var store = Use<AppStore>();
         var filter = FavoritesOnly ? store.Favorites : store.Library;
         _ = store.Revision.Value;
-        var isResizing = store.IsResizing.Value;
 
         var posts = store.Posts;
         var stats = posts.GetStats();
@@ -31,8 +33,13 @@ public sealed partial class LibraryPage : Component
             category = LibraryFilter.AllCategories;
         }
 
-        // Covers are skipped while dragging a window edge: the cards keep their layout with a flat placeholder.
-        var cards = posts.GetCards(new PostQuery(search, category, sort, FavoritesOnly), includeCovers: !isResizing);
+        var query = new PostQuery(search, category, sort, FavoritesOnly);
+        if (_lastQuery != query)
+        {
+            _lastQuery = query;
+            _scroll.JumpTo(0, 0);
+        }
+        var cards = posts.GetCards(query, includeCovers: false);
         var sortLabel = SortOptions.FirstOrDefault(o => o.Value == sort)?.Label ?? "最近更新";
 
         var hasActiveFilters = !string.IsNullOrWhiteSpace(search)
@@ -77,13 +84,14 @@ public sealed partial class LibraryPage : Component
         }
         else
         {
-            inner.Children.Add(BuildCards(store, cards, isResizing));
+            inner.Children.Add(new LibraryCardGrid { Cards = cards, Scroller = _scroll });
             inner.Children.Add(Ui.T("提示：搜索会同时匹配标题、标签、作者、摘要和完整 SAS 代码，例如搜索“PROC SQL”或“风险表”。", "tip-line"));
         }
 
         return new Div
         {
             Class = "page-scroll",
+            ScrollController = _scroll,
             Children = [inner]
         };
     }
@@ -272,33 +280,119 @@ public sealed partial class LibraryPage : Component
             ]
         };
     }
+}
 
-    private Node BuildCards(AppStore store, IReadOnlyList<PostCard> cards, bool isResizing)
+/// <summary>Virtualize rows within the page scroller so the header and filters scroll with the cards.</summary>
+internal sealed partial class LibraryCardGrid : Component
+{
+    private const int MinWidth = 320;
+    private const int CardHeight = 412;
+    private const int Gap = 16;
+    private const int Stride = CardHeight + Gap;
+    private readonly Ref<Element> _canvas = new();
+    private int _columns = 1;
+    private int _firstRow;
+    private int _endRow;
+    private double _canvasTop;
+
+    public IReadOnlyList<PostCard> Cards { get; set; } = [];
+    public ScrollController Scroller { get; set; } = null!;
+
+    protected override void OnMount()
     {
-        var grid = new Div { Class = "cards-grid" };
-        var now = DateTime.Now;
-        foreach (var card in cards)
-        {
-            grid.Children.Add(BuildCard(store, card, now, isResizing));
-        }
-        return grid;
+        Scroller.Scrolled += OnScroll;
+        Root!.LayoutCompleted += OnLayout;
     }
 
-    private static Node BuildCard(AppStore store, PostCard card, DateTime now, bool isResizing)
+    protected override void OnUnmount()
     {
-        var post = card.Post;
-        var updatedText = ImageLoader.RelativeTime(post.UpdatedAt, now);
+        Scroller.Scrolled -= OnScroll;
+        if (Root is { } root)
+        {
+            root.LayoutCompleted -= OnLayout;
+        }
+    }
+
+    private void OnLayout(UIRoot root)
+    {
+        if (_canvas.Current is not { } canvas || Scroller.Element is not { } page)
+        {
+            return;
+        }
+        var bounds = canvas.GetBoundingClientRect();
+        _canvasTop = bounds.Y - page.GetBoundingClientRect().Y + Scroller.OffsetY;
+        UpdateRange(VirtualizingUniformWrapPanel.ComputeColumns(bounds.Width, MinWidth, Gap));
+    }
+
+    private void OnScroll(ScrollEvent e) => UpdateRange(_columns);
+
+    private void UpdateRange(int columns)
+    {
+        var top = Scroller.OffsetY - _canvasTop;
+        var bottom = top + Scroller.ViewportSize.Height;
+        // Keep one extra row on each side. Scroll within the same range needs no rebuild.
+        var first = Math.Max(0, (int)Math.Floor(top / Stride) - 1);
+        var end = Math.Max(0, (int)Math.Ceiling(bottom / Stride) + 1);
+        if ((_columns, _firstRow, _endRow) == (columns, first, end))
+        {
+            return;
+        }
+        (_columns, _firstRow, _endRow) = (columns, first, end);
+        InvalidateFromLayout();
+    }
+
+    protected override Node Build()
+    {
+        var rows = (Cards.Count + _columns - 1) / _columns;
+        var height = Math.Max(0, rows * Stride - Gap);
+        // After filtering or widening the window, never let an old offset extend the new canvas.
+        var firstRow = Math.Min(_firstRow, Math.Max(0, rows - 1));
+        var grid = new Div
+        {
+            Class = "cards-grid",
+            Style = $"top: {firstRow * Stride}px; grid-template-columns: repeat({_columns}, minmax(0, 1fr)); grid-auto-rows: {CardHeight}px; gap: {Gap}px;"
+        };
+        var end = Math.Min(Cards.Count, _endRow * _columns);
+        for (var i = firstRow * _columns; i < end; i++)
+        {
+            var card = Cards[i];
+            grid.Children.Add(new LibraryCard { Key = $"{card.Post.Id}:{card.Post.UpdatedAt.Ticks}", Card = card });
+        }
+        return new Div
+        {
+            Ref = _canvas,
+            Style = $"position: relative; flex-shrink: 0; width: 100%; height: {height}px;",
+            Children = [grid]
+        };
+    }
+}
+
+internal sealed partial class LibraryCard : Component
+{
+    private ImageSource? _cover;
+
+    public PostCard Card { get; set; } = null!;
+
+    protected override Node Build()
+    {
+        var store = Use<AppStore>();
+        var isResizing = store.IsResizing.Value;
+        var post = Card.Post;
+        var updatedText = ImageLoader.RelativeTime(post.UpdatedAt, DateTime.Now);
         var summary = post.Summary;
         var shortSummary = summary.Length <= 46 ? summary : summary[..45].TrimEnd('，', '。', '、', ' ') + "…";
 
         var coverChildren = new NodeList();
-        var hasCover = card.HasCover;
-        if (hasCover && !isResizing && card.CoverImage is { Length: > 0 })
+        var hasCover = Card.HasCover;
+        if (hasCover && !isResizing && _cover is null && store.Posts.GetCover(post.Id) is { Length: > 0 } cover)
         {
-            var cover = card.CoverImage;
+            _cover = ImageSource.FromBytes(cover, $"cover:{post.Id}:{cover.Length}:{post.UpdatedAt.Ticks}");
+        }
+        if (!isResizing && _cover is not null)
+        {
             coverChildren.Add(new Image
             {
-                Source = ImageSource.FromBytes(cover, $"cover:{post.Id}:{cover.Length}:{post.UpdatedAt.Ticks}"),
+                Source = _cover,
                 Alt = post.Title,
                 Class = "card-cover-img"
             });
@@ -327,7 +421,7 @@ public sealed partial class LibraryPage : Component
             ]
         });
 
-        var cardNode = new Div
+        return new Div
         {
             Class = "post-card",
             OnClick = _ => store.OpenDetail(post.Id),
@@ -378,9 +472,5 @@ public sealed partial class LibraryPage : Component
                 }
             ]
         };
-        // Key includes the fields that change how the card looks, so edits and favorite toggles rebuild it.
-        // Cover presence is kept independent of the resize placeholder so drag frames reuse the card element.
-        cardNode.Key = $"{post.Id}|{post.IsFavorite}|{post.ImageCount}|{post.UpdatedAt.Ticks}|{(hasCover ? 1 : 0)}";
-        return cardNode;
     }
 }

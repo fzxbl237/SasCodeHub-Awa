@@ -11,14 +11,32 @@ namespace SasCodeHub;
 public static class Program
 {
     [STAThread]
-    public static int Main(string[] args) =>
-        AwAppBuilder.Create()
-            .ConfigureFonts(static fonts =>
-            {
-                fonts.SetGenericFamily("sans-serif", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei");
-                fonts.SetGenericFamily("monospace", "Cascadia Mono", "Consolas", "Microsoft YaHei");
-            })
-            .Run<App>(args);
+    public static int Main(string[] args)
+    {
+        AppDomain.CurrentDomain.UnhandledException += static (_, e) =>
+            CrashLog.Write("UnhandledException", e.ExceptionObject as Exception, e.IsTerminating);
+        TaskScheduler.UnobservedTaskException += static (_, e) =>
+        {
+            CrashLog.Write("UnobservedTaskException", e.Exception);
+            e.SetObserved();
+        };
+
+        try
+        {
+            return AwAppBuilder.Create()
+                .ConfigureFonts(static fonts =>
+                {
+                    fonts.SetGenericFamily("sans-serif", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei");
+                    fonts.SetGenericFamily("monospace", "Cascadia Mono", "Consolas", "Microsoft YaHei");
+                })
+                .Run<App>(args);
+        }
+        catch (Exception e)
+        {
+            CrashLog.Write("Startup", e, terminating: true);
+            throw;
+        }
+    }
 }
 
 public sealed class App : Application

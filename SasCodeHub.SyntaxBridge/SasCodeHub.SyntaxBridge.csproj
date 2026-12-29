@@ -10,9 +10,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="AwAUI.Arc" Version="0.3.4" />
-    <PackageReference Include="AwAUI.Arc.Editor.Controls" Version="0.3.4" />
-    <PackageReference Include="AwAUI.Arc.Editor" Version="0.3.4" />
-    <PackageReference Include="AwAUI.Arc.Monarch" Version="0.3.4" />
+    <PackageReference Include="AwAUI.Arc" Version="0.3.11" />
+    <PackageReference Include="AwAUI.Arc.Editor.Controls" Version="0.3.11" />
+    <PackageReference Include="AwAUI.Arc.Editor" Version="0.3.11" />
+    <PackageReference Include="AwAUI.Arc.Monarch" Version="0.3.11" />
   </ItemGroup>
 </Project>
